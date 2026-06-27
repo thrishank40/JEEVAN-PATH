@@ -1,0 +1,319 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Jeevanpath{% endblock %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+{% endblock %}
+
+{% block content %}
+<!-- Mobile sidebar toggle -->
+<button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle menu">
+    <i data-lucide="menu" style="width:20px;height:20px;color:var(--text-primary);"></i>
+</button>
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+<div class="dashboard-container">
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <i data-lucide="heart-pulse"></i>
+            Jeevanpath
+        </div>
+        <div class="sidebar-label">Navigation</div>
+        <div class="nav-item active" onclick="switchPanel('data', this)">
+            <i data-lucide="upload"></i> Data Upload
+        </div>
+        <div class="nav-item" onclick="switchPanel('optimization', this)">
+            <i data-lucide="map-pin"></i> Optimization
+        </div>
+        <div class="nav-item" onclick="switchPanel('simulation', this)">
+            <i data-lucide="activity"></i> Simulation
+        </div>
+        <div class="nav-item" onclick="switchPanel('reports', this)">
+            <i data-lucide="bar-chart-3"></i> Analytics
+        </div>
+        <div class="nav-item" onclick="switchPanel('explorer', this)">
+            <i data-lucide="database"></i> Village Explorer
+        </div>
+        <div class="nav-item" onclick="switchPanel('activity', this)">
+            <i data-lucide="scroll-text"></i> Activity Log
+        </div>
+        <div class="sidebar-spacer"></div>
+        <div class="sidebar-emergency">
+            <button class="btn-danger" onclick="showEmergencyModal()" style="width:100%;">
+                <i data-lucide="siren" style="width:16px;height:16px;"></i>
+                Emergency Mode
+            </button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="topbar">
+            <div>
+                <h2>Healthcare Logistics Control</h2>
+            </div>
+            <div class="user-info">
+                <span class="user-badge">
+                    <i data-lucide="user" style="width:14px;height:14px;"></i>
+                    {{ username }}
+                </span>
+                <a href="{{ url_for('logout') }}" class="btn-logout">
+                    <i data-lucide="log-out" style="width:14px;height:14px;"></i>
+                    Logout
+                </a>
+            </div>
+        </div>
+
+        <!-- Panel 1: Data Upload -->
+        <div id="panel-data" class="panel active">
+            <div class="card">
+                <div class="card-title">
+                    <i data-lucide="file-spreadsheet"></i>
+                    Village Disease Data Integration
+                </div>
+                <p style="font-size:0.9rem; color:var(--text-secondary); margin-bottom:1.5rem;">
+                    Upload a CSV file containing village parameters: name, lat, lng, population, severity_index,
+                    growth_rate, vulnerable_pct, road_risk, weather_risk, current_cases.
+                </p>
+                <form id="uploadForm" enctype="multipart/form-data">
+                    <div class="file-upload-wrapper" id="dropZone"
+                        onclick="document.getElementById('fileInput').click()">
+                        <div class="upload-icon">📁</div>
+                        <h3>Click or drag to upload CSV File</h3>
+                        <p>Pandas Engine will automatically clean and process data</p>
+                        <input type="file" id="fileInput" name="file" accept=".csv" style="display: none;"
+                            onchange="handleFileUpload(event)">
+                    </div>
+                </form>
+                <div id="uploadStatus" class="text-center"></div>
+            </div>
+        </div>
+
+        <!-- Panel 2: Optimization (Map & Routing) -->
+        <div id="panel-optimization" class="panel">
+            <div class="card">
+                <div class="card-title">
+                    <i data-lucide="route"></i>
+                    Graph-Based Routing & Multi-Clinic Allocation
+                </div>
+                <div class="map-controls">
+                    <div class="control-group">
+                        <span class="badge badge-blue">Dijkstra's Shortest Path</span>
+                        <span class="badge badge-green">NetworkX Graph</span>
+                    </div>
+                    <div class="control-group">
+                        <label for="clinicCount">Clinics:</label>
+                        <select id="clinicCount" class="filter-select">
+                            <option value="2" selected>2 Clinics</option>
+                            <option value="3">3 Clinics</option>
+                            <option value="4">4 Clinics</option>
+                            <option value="5">5 Clinics</option>
+                        </select>
+                        <button class="btn-primary" style="width:auto; padding:0.5rem 1.25rem;"
+                            onclick="runOptimization()" id="btnOptimize">
+                            <i data-lucide="play" style="width:14px;height:14px;"></i>
+                            Run Optimization
+                        </button>
+                    </div>
+                </div>
+                <div style="position:relative;">
+                    <div id="map"></div>
+                    <div class="map-engine-badge" id="mapEngineBadge" style="display:none;"></div>
+                </div>
+                <div id="mapLoader">
+                    <span class="spinner"></span> Processing Routing Grid (NetworkX)...
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel 3: Simulation -->
+        <div id="panel-simulation" class="panel">
+            <div class="card">
+                <div class="card-title">
+                    <i data-lucide="gauge"></i>
+                    Real-Time Performance Simulation
+                </div>
+                <div class="metrics-grid" id="simMetricsGrid">
+                    <div class="metric-card">
+                        <div class="metric-label">Kilometers Saved</div>
+                        <div class="metric-value">—</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Coverage Improved</div>
+                        <div class="metric-value">—</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Avg Response Time Drop</div>
+                        <div class="metric-value">—</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Estimated Savings</div>
+                        <div class="metric-value" style="color:var(--mint-dark);">—</div>
+                    </div>
+                </div>
+
+                <div class="chart-grid">
+                    <div class="chart-wrapper">
+                        <h4>Travel Distance Reduction</h4>
+                        <canvas id="travelReductionChart"></canvas>
+                    </div>
+                    <div class="chart-wrapper">
+                        <h4>Coverage Distribution</h4>
+                        <canvas id="fairnessDistChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel 4: Analytics -->
+        <div id="panel-reports" class="panel">
+            <div class="card">
+                <div class="card-title">
+                    <i data-lucide="pie-chart"></i>
+                    Impact Analytics Dashboard
+                </div>
+
+                <div class="chart-grid">
+                    <div class="chart-wrapper">
+                        <h4>Resource Allocation (Top Villages)</h4>
+                        <canvas id="resourceChart"></canvas>
+                    </div>
+                    <div>
+                        <h4
+                            style="margin-bottom:0.75rem; color:var(--text-secondary); font-size:0.9rem; font-weight:600;">
+                            Health Access Efficiency Index (HAEI)
+                        </h4>
+                        <div class="haei-display">
+                            <div class="haei-value" id="haeiScore">—</div>
+                            <div class="haei-label">Composite score of coverage, speed, and equity</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top:1.5rem; display:flex; gap:0.75rem;">
+                    <button class="btn-secondary" onclick="exportCSV()">
+                        <i data-lucide="download" style="width:14px;height:14px;"></i>
+                        Export CSV
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel 5: Village Explorer -->
+        <div id="panel-explorer" class="panel">
+            <div class="card">
+                <div class="card-title">
+                    <i data-lucide="search"></i>
+                    Village Data Explorer
+                </div>
+
+                <div class="explorer-controls">
+                    <div class="search-wrapper">
+                        <i data-lucide="search"></i>
+                        <input type="text" class="search-input" id="villageSearch" placeholder="Search villages..."
+                            oninput="searchVillages(this.value)">
+                    </div>
+                    <select class="filter-select" id="severityFilter" onchange="filterBySeverity(this.value)">
+                        <option value="">All Severity</option>
+                        <option value="0">Low (< 0.5)</option>
+                        <option value="0.5">Medium (0.5 - 0.7)</option>
+                        <option value="0.7">High (0.7 - 0.85)</option>
+                        <option value="0.85">Critical (≥ 0.85)</option>
+                    </select>
+                    <select class="filter-select" id="sortField" onchange="sortVillages(this.value)">
+                        <option value="priority">Sort: Priority</option>
+                        <option value="population">Sort: Population</option>
+                        <option value="severity_index">Sort: Severity</option>
+                        <option value="name">Sort: Name</option>
+                        <option value="current_cases">Sort: Cases</option>
+                    </select>
+                </div>
+
+                <div class="table-container">
+                    <table class="data-table" id="villageTable">
+                        <thead>
+                            <tr>
+                                <th>Village</th>
+                                <th>Population</th>
+                                <th>Severity</th>
+                                <th>Cases</th>
+                                <th>Priority</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="villageTableBody">
+                            <tr>
+                                <td colspan="6" class="empty-state" style="padding:2rem;">
+                                    <p>Upload village data to view explorer</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel 6: Activity Log -->
+        <div id="panel-activity" class="panel">
+            <div class="card">
+                <div class="card-title">
+                    <i data-lucide="scroll-text"></i>
+                    Activity Log
+                </div>
+                <div class="activity-list" id="activityList">
+                    <div class="empty-state">
+                        <i data-lucide="clock"></i>
+                        <h4>No activity yet</h4>
+                        <p>Actions will appear here as you use the platform</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- Emergency Modal -->
+<div class="modal-overlay" id="emergencyModal">
+    <div class="modal-card">
+        <h3>
+            <i data-lucide="siren" style="width:20px;height:20px;"></i>
+            Emergency Override
+        </h3>
+        <p>Select a village for emergency priority rerouting. This will override standard optimization and prioritize
+            the selected village immediately.</p>
+        <div class="form-group">
+            <label for="emergencyVillageSelect">Select Village</label>
+            <select id="emergencyVillageSelect" class="form-control">
+                <option value="">Loading villages...</option>
+            </select>
+        </div>
+        <div class="modal-actions">
+            <button class="btn-secondary" onclick="closeEmergencyModal()">Cancel</button>
+            <button class="btn-danger" onclick="triggerEmergency()" id="btnEmergencyConfirm">
+                <i data-lucide="alert-triangle" style="width:14px;height:14px;"></i>
+                Activate Emergency
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% if maps_api_key %}
+<script async defer src="https://maps.googleapis.com/maps/api/js?key={{ maps_api_key }}&callback=initGoogleMap"
+    onerror="initLeafletMap()">
+    </script>
+{% else %}
+<script>document.addEventListener('DOMContentLoaded', function () { initLeafletMap(); });</script>
+{% endif %}
+<script>
+    // Fallback: if Google Maps hasn't loaded after 4 seconds, use Leaflet
+    setTimeout(function () {
+        if (!window._mapInitialized) initLeafletMap();
+    }, 4000);
+</script>
+{% endblock %}

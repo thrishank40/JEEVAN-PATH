@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ code }} - Jeevanpath{% endblock %}
+
+{% block content %}
+<div class="error-wrapper">
+    <div class="error-code">{{ code }}</div>
+    <div class="error-message">{{ message }}</div>
+    <a href="{{ url_for('index') }}" class="btn-primary" style="width: auto; padding: 0.6rem 2rem;">
+        <i data-lucide="arrow-left" style="width:16px;height:16px;"></i>
+        Back to Dashboard
+    </a>
+</div>
+{% endblock %}
